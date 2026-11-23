@@ -14,5 +14,5 @@ const defaults = {
   REDIS_URL: 'redis://127.0.0.1:26379/0',
 }
 for (const [key, value] of Object.entries(defaults)) {
-  if (import.meta.env[key] === undefined) { import.meta.env[key] = value }
+  if (!import.meta.env[key]?.trim()) { import.meta.env[key] = value }
 }

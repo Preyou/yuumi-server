@@ -12,5 +12,5 @@ console.log(
 )
 
 console.log(
-  `Openapi docs: http://${app.server?.hostname}:${app.server?.port}/openapi`,
+  `OpenAPI docs path: ${env.apiPrefix}${env.openapiUrl}`,
 )

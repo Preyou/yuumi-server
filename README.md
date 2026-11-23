@@ -14,6 +14,8 @@ bun run dev
 
 配置自己的 Logto Traditional Web 应用与 API Resource。浏览器回调为 `APP_ORIGIN + API_PREFIX + /auth/callback/logto`；Session 使用 HttpOnly Cookie，API 客户端使用 Bearer。普通业务默认认证，显式建档入口为 POST /api/auth/provision。
 
+开发端口默认 `3100`。公开健康入口是 `/api/health`，OpenAPI 文档和 JSON 分别是 `/api/openapi` 与 `/api/openapi/json`。
+
 待办接口 GET/POST /api/todos、PATCH/DELETE /api/todos/:id，只能操作本人资源。统一响应 {code,data,message}，message 用于诊断，用户提示通过 /api/i18n/zh-CN 或 en-US 加载。
 
 ```bash

@@ -1,86 +1,33 @@
-import { eq } from 'drizzle-orm'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
-import { REALTIME_DOMAINS } from '@/constants/realtimeDomains'
-import { globalPlugin } from '@/global'
-import { userDTO } from '@/models'
+import { authManager } from '@/auth'
+import { RESPONSE_CODES } from '@/constants/responseCodeMap'
+import env from '@/env'
 import { responseDTO } from '@/plugins/formatResponse'
 
-export const authService = new Elysia({
-  name: 'service.auth',
-})
-  .use(globalPlugin)
-  .group(
-    '/auth',
-    {
-      body: userDTO.all.pick({
-        password: true,
-      }),
-      detail: {
-        tags: ['auth'],
+/** 对外认证协议服务；OIDC 重定向端点保留原生响应，建档端点使用业务 envelope。 */
+export const authService = new Elysia({ name: 'auth-service' })
+  .group('/auth', app => app
+    .get('/login', async ({ query }) => {
+      const result = await authManager.startLogin(query.returnTo)
+      return new Response(null, { headers: { 'location': result.redirect, 'set-cookie': result.cookie }, status: 302 })
+    }, {
+      detail: { security: [], tags: ['auth'] },
+      query: z.object({ returnTo: z.string().optional() }),
+    })
+    .get('/callback/logto', async ({ request }) => {
+      const result = await authManager.completeLogin(request)
+      const headers = new Headers({ location: result.returnTo })
+      for (const cookie of result.cookies) { headers.append('set-cookie', cookie) }
+      return new Response(null, { headers, status: 302 })
+    }, { detail: { security: [], tags: ['auth'] } })
+    .post('/logout', async ({ request }) => {
+      const result = await authManager.logout(request)
+      return new Response(null, { headers: { 'location': result.redirect, 'set-cookie': result.cookie }, status: 302 })
+    }, { detail: { security: [{ sessionCookie: [] }], tags: ['auth'] } })
+    .post('/provision', async ({ request }) => ({ code: RESPONSE_CODES.SUCCESS, data: await authManager.provision(request), message: '' }), {
+      detail: { security: [{ logtoOAuth: [env.logtoApiScope] }], tags: ['auth'] },
+      response: {
+        200: responseDTO(z.object({ email: z.string().nullable(), id: z.string(), image: z.string().nullable(), name: z.string().nullable() })),
       },
-      useAuth: false,
-    },
-    app =>
-      app
-        .post(
-          '/register',
-          async ({ body, db, format }) => {
-            const existingUsers = await db
-              .select({
-                id: db.tables.users.id,
-              })
-              .from(db.tables.users)
-              .where(eq(db.tables.users.email, body.email))
-              .limit(1)
-
-            if (existingUsers[0]) {
-              return format(null, 409)
-            }
-
-            await db.insert(db.tables.users).values(body)
-            return format(true, 201)
-          },
-          {
-            async beforeHandle({ body }) {
-              body.password = await Bun.password.hash(body.password)
-            },
-            body: userDTO.insert,
-            domains: [REALTIME_DOMAINS.USER_PROFILE],
-            response: {
-              201: responseDTO(z.boolean()),
-              409: responseDTO(z.null()),
-            },
-          },
-        )
-        .group('/sign', app => app
-          .post('/email', async ({ body, db, format, jwt }) => {
-            const users = await db
-              .select()
-              .from(db.tables.users)
-              .where(eq(db.tables.users.email, body.email))
-              .limit(1)
-            const user = users[0]
-            if (!user) { return format(null, 400) }
-
-            return await Bun.password.verify(body.password, user.password)
-              ? format({
-                  token: await jwt.sign({
-                    id: user.id,
-                  }),
-                })
-              : format(null, 401)
-          }, {
-            body: z.object({
-              email: z.email(),
-              password: z.string(),
-            }),
-            response: {
-              200: responseDTO(z.object({
-                token: z.string(),
-              })),
-              400: responseDTO(z.null()),
-              401: responseDTO(z.null()),
-            },
-          })),
-  )
+    }))

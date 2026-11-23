@@ -1,42 +1,12 @@
-# ResponseCodeError 开发手册
+# ResponseCodeError
 
-`ResponseCodeError` 用于表达“可预期业务错误”，并交给 `formatResponse` 插件统一输出响应格式与 HTTP 状态码。
-
-## 使用原则
-
-- 可预期业务错误：抛 `new ResponseCodeError(code, message?)`
-- 未知系统错误：抛普通 `Error`
-- 插件内不要手写 `{ code, data, message }` 错误响应
-- 插件内不要直接 `context.status(..., errorEnvelope)` 拼错误包
-
-## 何时使用
-
-- 鉴权失败：`401` / `403`
-- 参数或协议不合法：`400` / `422`
-- 资源冲突：`409`
-- 资源不存在：`404`
-
-## 示例
+统一业务失败使用注册过的失败码，HTTP 状态从结果码注册表映射；诊断 message 不作为用户提示。未知技术错误保留失败并交给统一错误边界。
 
 ```ts
-import { ResponseCodeError } from '@/plugins/formatResponse'
+import { RESPONSE_CODES } from '@/constants/responseCodeMap'
+import { ResponseCodeError } from '@/errors/responseCode'
 
-if (!token) {
-  throw new ResponseCodeError(401)
-}
-
-if (!allowed) {
-  throw new ResponseCodeError(403, 'forbidden by policy')
-}
+throw new ResponseCodeError(RESPONSE_CODES.FORBIDDEN)
 ```
 
-## 与 formatResponse 的关系
-
-- `formatResponse.onError` 会识别 `ResponseCodeError.code`
-- 响应体统一为 `{ code, data: null, message }`
-- 未识别错误统一降级为 `500`
-
-## OpenAPI 约定
-
-- 通用插件错误响应应由插件自动补齐（例如 `useAuth` 的 `401`、`useAuthorize` 的 `401/403`、`useIdempotency` 的 `400/409`）
-- 业务路由仍需声明自身业务成功响应与特定错误响应
+不要为普通业务状态机械创建异常；只有被设计为失败的输入、认证、授权和技术边界进入错误路径。成功通过 format 返回。

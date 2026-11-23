@@ -41,6 +41,7 @@ export default antfu(
   },
   {
     files: ['src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+    ignores: ['src/env.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

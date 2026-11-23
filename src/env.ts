@@ -2,22 +2,24 @@ type RawEnv = Record<string, string | undefined>
 
 const APP_REQUIRED_KEYS = [
   'API_PREFIX',
+  'APP_ORIGIN',
   'DATABASE_URL',
-  'JWT_SECRET',
+  'LOGTO_APP_ID',
+  'LOGTO_APP_SECRET',
+  'LOGTO_API_RESOURCE',
+  'LOGTO_ENDPOINT',
   'NODE_ENV',
   'OPENAPI_URL',
   'PORT',
+  'REDIS_URL',
 ] as const
 
 export type NodeEnv = 'development' | 'production' | 'test'
-export type DatabaseDialect = 'mysql' | 'postgresql' | 'sqlite'
 
 export interface ServerEnv {
   apiPrefix: string
   databaseUrl: string
-  dialect: DatabaseDialect
   idempotencyTtlMs?: number
-  jwtSecret: string
   logFileDir?: string
   logFileMaxBytes?: number
   logFileRetentionDays?: number
@@ -25,14 +27,22 @@ export interface ServerEnv {
   nodeEnv: NodeEnv
   openapiUrl: string
   port: number
+  redisUrl: string
+  authLoginTtlSeconds: number
+  authSessionTtlSeconds: number
+  logtoAppId: string
+  logtoAppSecret: string
+  logtoEndpoint: string
+  logtoApiResource: string
+  logtoApiScope: string
+  appOrigin: string
 }
 
-// eslint-disable-next-line no-restricted-syntax
 const rawEnv = import.meta.env as unknown as RawEnv
 
 function normalizeText(input: string | undefined) {
   const normalized = input?.trim()
-  return normalized ? normalized : undefined
+  return normalized || undefined
 }
 
 function ensureRequired(raw: RawEnv, keys: readonly string[]) {
@@ -56,7 +66,7 @@ function parseIntEnv(
 ) {
   const parsed = Number.parseInt(value, 10)
   if (!Number.isInteger(parsed)) {
-    throw new Error(`[env] ${key} must be an integer, got "${value}"`)
+    throw new TypeError(`[env] ${key} must be an integer, got "${value}"`)
   }
 
   if (options.min !== undefined && parsed < options.min) {
@@ -95,28 +105,6 @@ function parseNodeEnv(input: string): NodeEnv {
   throw new Error(`[env] NODE_ENV must be development|test|production, got "${input}"`)
 }
 
-function parseDialect(input: string | undefined): DatabaseDialect {
-  const value = input?.toLowerCase()
-
-  if (!value) {
-    return 'sqlite'
-  }
-
-  if (value === 'mysql') {
-    return 'mysql'
-  }
-
-  if (value === 'postgresql' || value === 'pg' || value === 'postgres') {
-    return 'postgresql'
-  }
-
-  if (value === 'sqlite') {
-    return 'sqlite'
-  }
-
-  throw new Error(`[env] DIALECT must be mysql|postgresql|sqlite, got "${input}"`)
-}
-
 function parsePathEnv(key: string, input: string) {
   const value = input.trim()
   if (!value.startsWith('/')) {
@@ -137,27 +125,34 @@ function parseServerEnv(raw: RawEnv): ServerEnv {
     min: 1,
   })
   const databaseUrl = (raw.DATABASE_URL as string).trim()
-  const jwtSecret = (raw.JWT_SECRET as string).trim()
-  const dialect = parseDialect(normalizeText(raw.DIALECT))
   const logMask = parseOptionalIntEnv('LOG_MASK', raw.LOG_MASK, { min: 0 })
   const logFileDir = normalizeText(raw.LOG_FILE_DIR)
   const logFileMaxBytes = parseOptionalIntEnv('LOG_FILE_MAX_BYTES', raw.LOG_FILE_MAX_BYTES, { min: 1 })
   const logFileRetentionDays = parseOptionalIntEnv('LOG_FILE_RETENTION_DAYS', raw.LOG_FILE_RETENTION_DAYS, { min: 1 })
   const idempotencyTtlMs = parseOptionalIntEnv('IDEMPOTENCY_TTL_MS', raw.IDEMPOTENCY_TTL_MS, { min: 1 })
+  const appOrigin = (raw.APP_ORIGIN as string).replace(/\/$/, '')
+  const logtoEndpoint = (raw.LOGTO_ENDPOINT as string).replace(/\/$/, '')
 
   return {
     apiPrefix,
+    appOrigin,
+    authLoginTtlSeconds: parseIntEnv('AUTH_LOGIN_TTL_SECONDS', raw.AUTH_LOGIN_TTL_SECONDS ?? '600', { min: 60 }),
+    authSessionTtlSeconds: parseIntEnv('AUTH_SESSION_TTL_SECONDS', raw.AUTH_SESSION_TTL_SECONDS ?? '2592000', { min: 60 }),
     databaseUrl,
-    dialect,
     idempotencyTtlMs,
-    jwtSecret,
     logFileDir,
     logFileMaxBytes,
     logFileRetentionDays,
     logMask,
+    logtoApiResource: raw.LOGTO_API_RESOURCE as string,
+    logtoApiScope: normalizeText(raw.LOGTO_API_SCOPE) ?? 'api',
+    logtoAppId: raw.LOGTO_APP_ID as string,
+    logtoAppSecret: raw.LOGTO_APP_SECRET as string,
+    logtoEndpoint,
     nodeEnv,
     openapiUrl,
     port,
+    redisUrl: raw.REDIS_URL as string,
   }
 }
 

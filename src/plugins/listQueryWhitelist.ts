@@ -1,8 +1,7 @@
 import { Elysia } from 'elysia'
-import { z } from 'zod'
+import { RESPONSE_CODES } from '@/constants/responseCodeMap'
 import { ResponseCodeError } from './formatResponse'
 
-type QueryRecord = Record<string, unknown>
 type SortOrder = 'asc' | 'desc'
 
 export interface ListQueryWhitelistConfig {
@@ -36,49 +35,12 @@ function mergeConfig(
   base: ListQueryWhitelistConfig,
   override?: Partial<ListQueryWhitelistConfig>,
 ): ListQueryWhitelistConfig {
-  if (!override)
-    return base
+  if (!override) { return base }
 
   return {
     ...base,
     ...override,
   }
-}
-
-function toQueryRecord(input: unknown): QueryRecord {
-  return (input && typeof input === 'object')
-    ? input as QueryRecord
-    : {}
-}
-
-function readText(query: QueryRecord, key: string): string | undefined {
-  const raw = query[key]
-  const first = Array.isArray(raw) ? raw[0] : raw
-
-  if (first === undefined || first === null)
-    return undefined
-
-  const text = String(first).trim()
-  return text.length > 0 ? text : undefined
-}
-
-function readFilterValue(value: unknown): string | string[] | undefined {
-  if (Array.isArray(value)) {
-    const list = value
-      .map(item => String(item).trim())
-      .filter(Boolean)
-
-    if (list.length === 0)
-      return undefined
-
-    return list
-  }
-
-  if (value === undefined || value === null)
-    return undefined
-
-  const text = String(value).trim()
-  return text.length > 0 ? text : undefined
 }
 
 export function createListQueryWhitelistPlugin(config: Partial<ListQueryWhitelistConfig> = {}) {
@@ -97,9 +59,8 @@ export function createListQueryWhitelistPlugin(config: Partial<ListQueryWhitelis
         const currentConfig = mergeConfig(baseConfig, normalizedRouteOptions)
 
         return {
-          query: z.record(z.string(), z.unknown()),
-          resolve({ query }) {
-            const queryRecord = toQueryRecord(query)
+          resolve({ request }) {
+            const parameters = new URL(request.url).searchParams
             const allowedSortFields = new Set(normalizedRouteOptions.allowSortFields ?? [])
             const allowedFilterFields = new Set(normalizedRouteOptions.allowFilterFields ?? [])
             const allowQueryKeys = new Set([
@@ -111,33 +72,29 @@ export function createListQueryWhitelistPlugin(config: Partial<ListQueryWhitelis
               ...allowedFilterFields,
             ])
 
-            const unknownKeys = Object.keys(queryRecord).filter(key => !allowQueryKeys.has(key))
-            if (unknownKeys.length > 0)
-              throw new ResponseCodeError(400, `Unknown query keys: ${unknownKeys.join(', ')}`)
+            // 直接检查原始参数，不依赖 schema 剥离后的 query；保留路由的类型与转换。
+            const unknownKeys = [...new Set(parameters.keys())].filter(key => !allowQueryKeys.has(key))
+            if (unknownKeys.length > 0) { throw new ResponseCodeError(RESPONSE_CODES.UNKNOWN_QUERY_KEYS) }
 
-            const sortBy = readText(queryRecord, currentConfig.sortByKey)
-            const sortOrderRaw = readText(queryRecord, currentConfig.sortOrderKey)?.toLowerCase()
+            const sortBy = parameters.get(currentConfig.sortByKey)?.trim() || undefined
+            const sortOrderRaw = parameters.get(currentConfig.sortOrderKey)?.trim().toLowerCase() || undefined
 
-            if (sortBy && !allowedSortFields.has(sortBy))
-              throw new ResponseCodeError(400, `Invalid sortBy field: ${sortBy}`)
+            if (sortBy && !allowedSortFields.has(sortBy)) { throw new ResponseCodeError(RESPONSE_CODES.INVALID_SORT_FIELD) }
 
-            if (!sortBy && sortOrderRaw)
-              throw new ResponseCodeError(400, `sortOrder requires sortBy: ${sortOrderRaw}`)
+            if (!sortBy && sortOrderRaw) { throw new ResponseCodeError(RESPONSE_CODES.SORT_FIELD_REQUIRED) }
 
-            if (sortOrderRaw && sortOrderRaw !== 'asc' && sortOrderRaw !== 'desc')
-              throw new ResponseCodeError(400, `Invalid sortOrder: ${sortOrderRaw}`)
+            if (sortOrderRaw !== undefined && sortOrderRaw !== 'asc' && sortOrderRaw !== 'desc') { throw new ResponseCodeError(RESPONSE_CODES.INVALID_SORT_ORDER) }
 
             const sortOrder = (
               sortOrderRaw
               || (sortBy ? normalizedRouteOptions.defaultSortOrder : undefined)
               || null
-            ) as SortOrder | null
+            )
 
             const filters: Record<string, string | string[]> = {}
             for (const field of allowedFilterFields) {
-              const value = readFilterValue(queryRecord[field])
-              if (value !== undefined)
-                filters[field] = value
+              const values = parameters.getAll(field).map(value => value.trim()).filter(Boolean)
+              if (values.length) { filters[field] = values.length === 1 ? values[0] : values }
             }
 
             return {

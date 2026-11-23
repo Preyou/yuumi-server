@@ -1,48 +1,25 @@
-# Server
+# Yuumi Server
 
-## 环境变量文件约定
-
-仅使用以下文件名：
-
-- `.env`
-- `.env.development` / `.env.test` / `.env.production`
-- `.env.local`
-- `.env.development.local` / `.env.test.local` / `.env.production.local`
-
-加载顺序（后者覆盖前者）：
-
-1. `.env`
-2. `.env.[环境]`
-3. `.env.local`
-4. `.env.[环境].local`
-
-可参考 [`.env.example`](/Users/ouyangwenhu/代码/yuumi/packages/server/.env.example)。
-
-其中 `API_PREFIX` 为对外业务根路由前缀（例如 `/api`）。
-
-## 一键启动命令
+Bun、Elysia、PostgreSQL/Drizzle、Redis 与 Logto 服务端模板，包含认证授权、当前用户、私有待办 CRUD、OpenAPI、统一结果码和双语资源。
 
 ```bash
-# 开发环境（watch）
+bun install
+cp .env.example .env.local
+bun run db:migrate
 bun run dev
-
-# 开发环境（非 watch）
-bun run start:dev
-
-# 测试环境
-bun run start:test
-
-# 生产环境
-bun run start:prod
 ```
 
-## 契约文档与错误码文档
+配置自己的 Logto Traditional Web 应用与 API Resource。浏览器回调为 `APP_ORIGIN + API_PREFIX + /auth/callback/logto`；Session 使用 HttpOnly Cookie，API 客户端使用 Bearer。普通业务默认认证，显式建档入口为 POST /api/auth/provision。
+
+待办接口 GET/POST /api/todos、PATCH/DELETE /api/todos/:id，只能操作本人资源。统一响应 {code,data,message}，message 用于诊断，用户提示通过 /api/i18n/zh-CN 或 en-US 加载。
 
 ```bash
-# 生成响应码文档（docs/response-codes.md）
-bun run docs:response-codes
+bun run check
+bun run test:integration
+bun run openapi:export -- ./openapi.json
 ```
 
-## 开发手册
+普通 check 运行不依赖外部数据库的单元测试。集成测试使用项目隔离的 PostgreSQL/Redis 和受控 OIDC 服务，不会访问真实 Logto。参考根联合模板 compose 或使用同等隔离实例。生产环境自行配置凭据和持久化策略。
 
-- [`docs/response-code-error.md`](/Users/ouyangwenhu/代码/yuumi/packages/server/docs/response-code-error.md)：`ResponseCodeError` 使用规范与示例
+- [设计](./docs/detailed-design/INDEX.md)
+- [实施](./docs/implementation/INDEX.md)

@@ -1,10 +1,10 @@
-# Server Workspace Bootstrap
+# Yuumi Server
 
-Before giving workspace-specific advice, making plans, or editing files in this workspace:
+先读 `.ai/INDEX.md`，再读当前模块的三层设计。业务实现只在 src 下；只使用 Bun 与 PostgreSQL；schema 是数据库唯一来源，部署通过 migration。
 
-1. Read `.ai/INDEX.md`.
-2. Read the rules and skills that are relevant to the current task.
+| 规则                                | 场景            |
+| ----------------------------------- | --------------- |
+| `.ai/rules/10-server-boundary.md`   | API、认证与数据 |
+| `.ai/rules/30-change-validation.md` | 所有修改与提交  |
 
-Notes:
-- Do not use `.memory/` or prior conversation context as a substitute for reading `.ai`.
-- When working from a parent workspace, still treat `packages/server/.ai/**` as the first local source of repo conventions for server tasks.
+TypeScript 使用明确类型。错误只在明确边界转换，不吞错、不重放写入。

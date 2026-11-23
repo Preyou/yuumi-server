@@ -1,31 +1,21 @@
-# Response Code Map
+# 结果码
 
-## 号段规则
+注册表唯一来源为 src/constants/responseCodeMap.ts；语言资源与注册表保持一致。
 
-- 成功码：2xx
-- 业务错误码：4xx
-- 系统错误码：5xx
-
-## 成功码
-
-| code | httpStatus | message |
-| ---- | ---------- | ------- |
-| 200  | 200        | success |
-| 201  | 201        | created |
-
-## 业务错误码
-
-| code | httpStatus | message              |
-| ---- | ---------- | -------------------- |
-| 400  | 400        | bad request          |
-| 401  | 401        | unauthorized         |
-| 403  | 403        | forbidden            |
-| 404  | 404        | not found            |
-| 409  | 409        | conflict             |
-| 422  | 422        | unprocessable entity |
-
-## 系统错误码
-
-| code | httpStatus | message               |
-| ---- | ---------- | --------------------- |
-| 500  | 500        | internal server error |
+| 名称                          | code     | HTTP |
+| ----------------------------- | -------- | ---- |
+| AUTH_IDENTITY_NOT_PROVISIONED | 10000014 | 403  |
+| BAD_REQUEST                   | 10000400 | 400  |
+| CONFLICT                      | 10000409 | 409  |
+| CREATED                       | 20000001 | 201  |
+| FORBIDDEN                     | 10000403 | 403  |
+| INTERNAL_ERROR                | 10000000 | 500  |
+| INVALID_INPUT                 | 10000422 | 422  |
+| INVALID_SORT_FIELD            | 10000011 | 400  |
+| INVALID_SORT_ORDER            | 10000013 | 400  |
+| NOT_FOUND                     | 10000404 | 404  |
+| SERVICE_UNAVAILABLE           | 10000503 | 503  |
+| SORT_FIELD_REQUIRED           | 10000012 | 400  |
+| SUCCESS                       | 20000000 | 200  |
+| UNAUTHORIZED                  | 10000401 | 401  |
+| UNKNOWN_QUERY_KEYS            | 10000010 | 400  |

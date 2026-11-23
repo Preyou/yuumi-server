@@ -1,34 +1,45 @@
 {
   "name": "@yuumi/server",
-  "version": "1.0.50",
-  "module": "src/index.js",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bun + Elysia + PostgreSQL + Redis + Logto 服务端模板",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "NODE_ENV=development bun --watch src/index.ts",
-    "start:dev": "NODE_ENV=development bun src/index.ts",
-    "start:test": "NODE_ENV=test bun src/index.ts",
-    "start:prod": "NODE_ENV=production bun src/index.ts",
-    "db:introspect": "set -a; [ -f .env ] && . .env; [ -f .env.development ] && . .env.development; [ -f .env.local ] && . .env.local; [ -f .env.development.local ] && . .env.development.local; set +a; NODE_ENV=development bunx drizzle-kit introspect",
-    "db:generate": "set -a; [ -f .env ] && . .env; [ -f .env.development ] && . .env.development; [ -f .env.local ] && . .env.local; [ -f .env.development.local ] && . .env.development.local; set +a; NODE_ENV=development bunx drizzle-kit generate",
-    "db:push": "set -a; [ -f .env ] && . .env; [ -f .env.development ] && . .env.development; [ -f .env.local ] && . .env.local; [ -f .env.development.local ] && . .env.development.local; set +a; NODE_ENV=development bunx drizzle-kit push",
-    "db:migrate": "set -a; [ -f .env ] && . .env; [ -f .env.development ] && . .env.development; [ -f .env.local ] && . .env.local; [ -f .env.development.local ] && . .env.development.local; set +a; NODE_ENV=development bunx drizzle-kit migrate"
+    "start": "NODE_ENV=production bun src/index.ts",
+    "type-check": "bunx tsc --noEmit",
+    "lint": "bunx --bun eslint .",
+    "test": "bun test tests/unit",
+    "test:integration": "bun test tests/integration",
+    "docs:check": "bun scripts/check-docs.ts",
+    "check": "bun run docs:check && bun run type-check && bun run lint && bun run test",
+    "db:generate": "bun scripts/database.ts generate",
+    "db:migrate": "bun scripts/database.ts migrate",
+    "openapi:export": "bun scripts/export-openapi.ts"
   },
   "dependencies": {
     "@bogeychan/elysia-logger": "^0.1.10",
-    "@casl/ability": "^6.8.0",
-    "@elysiajs/bearer": "^1.4.2",
-    "@elysiajs/jwt": "^1.4.0",
+    "@elysiajs/cors": "^1.4.2",
     "@elysiajs/openapi": "^1.4.12",
     "@elysiajs/server-timing": "^1.4.0",
+    "@logto/js": "^6.1.2",
     "@node-idempotency/core": "^1.0.11",
     "@node-idempotency/storage-adapter-memory": "^1.0.5",
     "@types/pg": "^8.16.0",
-    "drizzle-kit": "^1.0.0-beta.20",
-    "drizzle-orm": "^1.0.0-beta.20",
+    "drizzle-kit": "^1.0.0-rc.5-5935859",
+    "drizzle-orm": "^1.0.0-rc.5-5935859",
     "elysia": "latest",
+    "file-stream-rotator": "^1.0.0",
     "http-errors": "^2.0.1",
-    "mysql2": "^3.20.0",
+    "ipaddr.js": "^2.5.0",
+    "jose": "^6.2.12",
+    "nanoid": "^6.0.2",
     "pg": "^8.16.3",
+    "pino": "^10.4.0",
+    "safe-stable-stringify": "^2.5.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -37,6 +48,7 @@
     "bun-types": "latest",
     "eslint": "^9.39.2",
     "eslint-plugin-format": "^1.1.0",
-    "jiti": "^2.6.1"
+    "jiti": "^2.6.1",
+    "typescript": "^5.9.3"
   }
 }

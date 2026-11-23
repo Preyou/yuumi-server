@@ -1,28 +1,15 @@
-import { openapi } from '@elysiajs/openapi'
 import { Elysia } from 'elysia'
-import { z } from 'zod'
+import { authManager } from './auth'
+import * as pg from './db/pg'
 import env from './env'
+import { serverI18n } from './locales'
 import { createAuthorizePlugin } from './plugins/authorize'
 import { createDatabasePlugin } from './plugins/database'
 import { createFormatResponsePlugin } from './plugins/formatResponse'
 import { createIdempotencyPlugin } from './plugins/idempotency'
-import jwt from './plugins/jwt'
 import { createListQueryWhitelistPlugin } from './plugins/listQueryWhitelist'
 import { createLoggerPlugin } from './plugins/logger'
-import { createPaginationStandardPlugin } from './plugins/paginationStandard'
-import { createRealtimeDomainPlugin } from './plugins/realtimeDomain'
-
-const databaseModule = await (async () => {
-  if (env.dialect === 'mysql') {
-    return import('./db/mysql')
-  }
-
-  if (env.dialect === 'postgresql') {
-    return import('./db/pg')
-  }
-
-  return import('./db/sqlite')
-})()
+import { createAuthPlugin, createPublicAuthPlugin } from './plugins/sessionAuth'
 
 const idempotencyPluginOptions = env.idempotencyTtlMs === undefined
   ? undefined
@@ -32,32 +19,34 @@ const idempotencyPluginOptions = env.idempotencyTtlMs === undefined
       },
     }
 
-export const globalPlugin = new Elysia({
+export const governancePlugin = new Elysia({
   name: 'global-governance-plugin',
 })
-  .use(createDatabasePlugin(databaseModule))
-  .use(openapi({
-    documentation: {
-      info: {
-        title: '@yuumi/server API',
-        version: '1.0.0',
-      },
-    },
-    mapJsonSchema: {
-      zod: (schema: z.ZodType) => z.toJSONSchema(schema),
-    },
-    path: env.openapiUrl,
-  }))
+  .decorate('i18n', serverI18n.i18n)
+  .use(createDatabasePlugin(pg))
   .use(createLoggerPlugin({
     logsDir: env.logFileDir,
     logsMaxBytes: env.logFileMaxBytes,
     logsRetentionDays: env.logFileRetentionDays,
+    redactKeys: ['authorization', 'credential', 'credentialCiphertext', 'imageUrl', 'token', 'uploadUrl', 'url'],
   }))
-  .use(createFormatResponsePlugin())
   .use(createIdempotencyPlugin(idempotencyPluginOptions))
-  .use(createPaginationStandardPlugin())
+  .use(createFormatResponsePlugin())
   .use(createListQueryWhitelistPlugin())
-  .use(jwt)
-  .use(createAuthorizePlugin())
-  .use(createRealtimeDomainPlugin())
   .as('scoped')
+
+// 公开服务需逐路由显式声明，避免通过继承受保护作用域后关闭认证。
+export const publicPlugin = new Elysia({ name: 'public-governance-plugin' })
+  .use(governancePlugin)
+  .use(createPublicAuthPlugin())
+  .as('scoped')
+
+export const globalPlugin = new Elysia({ name: 'protected-governance-plugin' })
+  .use(governancePlugin)
+  .use(createAuthorizePlugin(createAuthPlugin(authManager)))
+  .as('scoped')
+
+export function createService(name: string) {
+  // guard 的路由元数据在服务注册处展开，避免依赖插件跨作用域继承 detail。
+  return new Elysia({ name }).use(globalPlugin).guard({ useAuth: true })
+}

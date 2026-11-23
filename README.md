@@ -5,9 +5,12 @@ Bun、Elysia、PostgreSQL/Drizzle、Redis 与 Logto 服务端模板，包含认�
 ```bash
 bun install
 cp .env.example .env.local
+# 编辑 .env.local，填写本项目的库名、Redis 逻辑库、密码和 Logto 配置
 bun run db:migrate
 bun run dev
 ```
+
+默认 env 的注释已记录当前服务器 PostgreSQL（127.0.0.1:15432，用户名 user_3YYZQr）和 Redis（127.0.0.1:6379）。库名、逻辑库编号、连接串和密钥留空，须按 [环境配置](./docs/env-rules.md) 为新项目填写；模板不创建或复用现有业务库。
 
 配置自己的 Logto Traditional Web 应用与 API Resource。浏览器回调为 `APP_ORIGIN + API_PREFIX + /auth/callback/logto`；Session 使用 HttpOnly Cookie，API 客户端使用 Bearer。普通业务默认认证，显式建档入口为 POST /api/auth/provision。
 

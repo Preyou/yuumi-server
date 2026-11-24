@@ -19,6 +19,7 @@ export type NodeEnv = 'development' | 'production' | 'test'
 export interface ServerEnv {
   apiPrefix: string
   databaseUrl: string
+  host?: string
   idempotencyTtlMs?: number
   logFileDir?: string
   logFileMaxBytes?: number
@@ -139,6 +140,7 @@ function parseServerEnv(raw: RawEnv): ServerEnv {
     authLoginTtlSeconds: parseIntEnv('AUTH_LOGIN_TTL_SECONDS', raw.AUTH_LOGIN_TTL_SECONDS ?? '600', { min: 60 }),
     authSessionTtlSeconds: parseIntEnv('AUTH_SESSION_TTL_SECONDS', raw.AUTH_SESSION_TTL_SECONDS ?? '2592000', { min: 60 }),
     databaseUrl,
+    host: normalizeText(raw.HOST),
     idempotencyTtlMs,
     logFileDir,
     logFileMaxBytes,

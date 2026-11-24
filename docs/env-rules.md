@@ -13,3 +13,5 @@ HTTP 文档入口由 `API_PREFIX + OPENAPI_URL` 组成，默认 `/api/openapi`�
 `DATABASE_URL` 和 `REDIS_URL` 默认整体为空；不要仅删除 PostgreSQL URL 的库名后保留连接串，否则驱动可能选择默认数据库。填好独立数据库名、Redis 逻辑库和密码后再设置完整连接串。`LOGTO_APP_ID`、`LOGTO_APP_SECRET` 同样留空，启动前配置自己的应用；现有必需变量校验会拒绝未填写的配置。
 
 已有 `.env.local` 不会被模板更新覆盖，需由维护者显式调整。联合模板提供的隔离 Compose 使用另一组本地端口，连接方法以其 README 为准。
+
+可选 `HOST` 指定监听主机，缺省采用 Bun 的监听默认值。联合本地开发显式设置 `127.0.0.1`。

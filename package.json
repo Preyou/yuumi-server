@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Bun + Elysia + PostgreSQL + Redis + Logto 服务端模板",
+  "exports": {
+    "./extension": "./extension.ts"
+  },
   "engines": {
     "bun": ">=1.4.0"
   },

@@ -50,3 +50,7 @@ export function createService(name: string) {
   // guard 的路由元数据在服务注册处展开，避免依赖插件跨作用域继承 detail。
   return new Elysia({ name }).use(globalPlugin).guard({ useAuth: true })
 }
+
+export function createPublicService(name: string) {
+  return new Elysia({ name }).use(publicPlugin)
+}

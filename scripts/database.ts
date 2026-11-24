@@ -15,7 +15,7 @@ if (command === 'generate') {
   const path = resolve(migrationRoot, latest, 'migration.sql')
   const file = Bun.file(path)
   const sql = await file.text()
-  if (!sql.includes('yuumi_auth_before_update')) {
+  if (directories.length === 1 && !sql.includes('yuumi_auth_before_update')) {
     // 生命周期定义属于 schema 源码，生成器只把定义附加到新初始 migration。
     await Bun.write(file, `${sql}
 --> statement-breakpoint
@@ -24,4 +24,7 @@ ${authLifecycleSQL}
 CREATE TRIGGER todos_before_update BEFORE UPDATE ON todos FOR EACH ROW EXECUTE FUNCTION yuumi_auth_before_update();
 `)
   }
+  const snapshotPath = resolve(migrationRoot, latest, 'snapshot.json')
+  const snapshot = await Bun.file(snapshotPath).text()
+  if (!snapshot.endsWith('\n')) { await Bun.write(snapshotPath, `${snapshot}\n`) }
 }

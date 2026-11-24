@@ -11,6 +11,8 @@ import { authService } from './services/auth'
 import { todosService } from './services/todos'
 import { usersService } from './services/users'
 
+const openApiLogtoEndpoint = env.logtoConfigured ? env.logtoEndpoint : 'https://auth.example.com'
+
 export const app = new Elysia()
   .group(env.apiPrefix, app => app
     .use(createApiOriginPlugin(env.appOrigin))
@@ -20,11 +22,11 @@ export const app = new Elysia()
         components: {
           securitySchemes: {
             logtoOAuth: {
-              description: `Apifox 等公开客户端直接向 Logto 获取 audience=${env.logtoApiResource}、scope=${env.logtoApiScope} 的 Access Token（Authorization Code + S256 PKCE）。`,
+              description: `Logto 模式下，公开客户端使用 audience=${env.logtoApiResource || 'https://api.example.com'}、scope=${env.logtoApiScope} 的 Access Token（Authorization Code + S256 PKCE）。`,
               flows: { authorizationCode: {
-                authorizationUrl: `${env.logtoEndpoint}/oidc/auth`,
+                authorizationUrl: `${openApiLogtoEndpoint}/oidc/auth`,
                 scopes: { [env.logtoApiScope]: 'Yuumi 业务 API' },
-                tokenUrl: `${env.logtoEndpoint}/oidc/token`,
+                tokenUrl: `${openApiLogtoEndpoint}/oidc/token`,
               } },
               type: 'oauth2',
             },

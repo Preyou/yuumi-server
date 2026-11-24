@@ -3,6 +3,8 @@ export type ResponseCodeMap = Record<number, ResponseCodeDefinition>
 
 export const RESPONSE_CODES = {
   AUTH_IDENTITY_NOT_PROVISIONED: 10000014,
+  AUTH_PROVIDER_NOT_CONFIGURED: 10000015,
+  AUTH_TOO_MANY_ATTEMPTS: 10000429,
   BAD_REQUEST: 10000400,
   CONFLICT: 10000409,
   CREATED: 20000001,
@@ -28,6 +30,7 @@ export const SUCCESS_RESPONSE_CODE_MAP = {
 
 export const BUSINESS_ERROR_RESPONSE_CODE_MAP = {
   [RESPONSE_CODES.AUTH_IDENTITY_NOT_PROVISIONED]: { httpStatus: 403 },
+  [RESPONSE_CODES.AUTH_TOO_MANY_ATTEMPTS]: { httpStatus: 429 },
   [RESPONSE_CODES.BAD_REQUEST]: { httpStatus: 400 },
   [RESPONSE_CODES.CONFLICT]: { httpStatus: 409 },
   [RESPONSE_CODES.FORBIDDEN]: { httpStatus: 403 },
@@ -41,6 +44,7 @@ export const BUSINESS_ERROR_RESPONSE_CODE_MAP = {
 } as const satisfies ResponseCodeMap
 
 export const SYSTEM_ERROR_RESPONSE_CODE_MAP = {
+  [RESPONSE_CODES.AUTH_PROVIDER_NOT_CONFIGURED]: { httpStatus: 503 },
   [RESPONSE_CODES.INTERNAL_ERROR]: { httpStatus: 500 },
   [RESPONSE_CODES.SERVICE_UNAVAILABLE]: { httpStatus: 503 },
 } as const satisfies ResponseCodeMap

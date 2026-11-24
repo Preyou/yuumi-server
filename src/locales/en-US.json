@@ -13,5 +13,7 @@
   "10000012": "Please specify a sort field",
   "20000000": "Request successful",
   "10000401": "Please sign in",
-  "10000010": "The request contains unsupported query parameters"
+  "10000010": "The request contains unsupported query parameters",
+  "10000015": "Logto login is not configured",
+  "10000429": "Too many sign-in attempts. Try again later"
 }

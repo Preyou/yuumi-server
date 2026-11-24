@@ -1,4 +1,5 @@
 import type { OidcConfigResponse, Requester } from '@logto/js'
+import type { AuthContext } from './session'
 import type { AuthStateStore } from './stateStore'
 import { discoveryPath, fetchOidcConfig, fetchTokenByAuthorizationCode, generateSignInUri, generateSignOutUri, verifyAndParseCodeFromCallbackUri } from '@logto/js'
 import { and, eq } from 'drizzle-orm'
@@ -7,22 +8,12 @@ import { RESPONSE_CODES } from '@/constants/responseCodeMap'
 import db from '@/db/pg/db'
 import { userIdentities, users } from '@/db/pg/schemas'
 import { ResponseCodeError } from '@/errors/responseCode'
+import { createSessionManager, hashAuthValue as hash, randomAuthToken as randomBase64Url, toAuthUser as toUser } from './session'
 
-export const SESSION_COOKIE_NAME = 'yuumi_session'
+export type { AuthContext, AuthUser } from './session'
+export { SESSION_COOKIE_NAME } from './session'
+
 export const LOGIN_COOKIE_NAME = 'yuumi_login'
-
-export interface AuthUser {
-  email: string | null
-  id: string
-  image: string | null
-  name: string | null
-}
-
-export interface AuthContext {
-  method: 'bearer' | 'session'
-  user: AuthUser
-  userId: string
-}
 
 export interface AuthManagerOptions {
   apiPrefix: string
@@ -45,14 +36,6 @@ interface IdentityProfile {
   name?: string
 }
 
-function randomBase64Url(bytes = 32) {
-  return crypto.getRandomValues(new Uint8Array(bytes)).toBase64({ alphabet: 'base64url', omitPadding: true })
-}
-
-function hash(value: string) {
-  return new Bun.CryptoHasher('sha256').update(value).digest('base64url')
-}
-
 function safeReturnTo(input: string | undefined) {
   if (!input || !input.startsWith('/') || input.startsWith('//') || input.includes('\\')) {
     return '/'
@@ -71,10 +54,6 @@ function bearerToken(authorization: string | null) {
   return parts[1]
 }
 
-function toUser(row: typeof users.$inferSelect): AuthUser {
-  return { email: row.email, id: row.id, image: row.image, name: row.name }
-}
-
 function unavailable(cause: unknown) {
   return new ResponseCodeError(RESPONSE_CODES.SERVICE_UNAVAILABLE, '', { cause })
 }
@@ -83,6 +62,7 @@ export function createAuthManager(options: AuthManagerOptions) {
   const fetcher = options.fetch ?? fetch
   const callbackUri = `${options.appOrigin}${options.apiPrefix}/auth/callback/logto`
   const callbackPath = new URL(callbackUri).pathname
+  const sessions = createSessionManager(options)
   const cookieSecure = new URL(options.appOrigin).protocol === 'https:'
   let discoveryPromise: Promise<OidcConfigResponse> | undefined
   let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
@@ -141,11 +121,6 @@ export function createAuthManager(options: AuthManagerOptions) {
     return row?.user
   }
 
-  async function findUser(id: string) {
-    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1)
-    return user
-  }
-
   async function ensureIdentity(issuer: string, subject: string, profile: IdentityProfile = {}) {
     const existing = await findIdentity(issuer, subject)
     const profileUpdate = {
@@ -181,10 +156,6 @@ export function createAuthManager(options: AuthManagerOptions) {
     return { issuer, payload: result.payload, subject }
   }
 
-  function readSessionToken(request: Request) {
-    return new Bun.CookieMap(request.headers.get('cookie') ?? '').get(SESSION_COOKIE_NAME)
-  }
-
   return {
     async authenticate(request: Request): Promise<AuthContext> {
       const authorization = request.headers.get('authorization')
@@ -197,16 +168,7 @@ export function createAuthManager(options: AuthManagerOptions) {
         return { method: 'bearer', user: toUser(user), userId: user.id }
       }
 
-      const token = readSessionToken(request)
-      if (!token) { throw new ResponseCodeError(RESPONSE_CODES.UNAUTHORIZED) }
-      const userId = await options.stateStore.getSessionUserId(hash(token))
-      if (!userId) { throw new ResponseCodeError(RESPONSE_CODES.UNAUTHORIZED) }
-      const user = await findUser(userId)
-      if (!user) { throw new ResponseCodeError(RESPONSE_CODES.UNAUTHORIZED) }
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.get('origin') !== options.appOrigin) {
-        throw new ResponseCodeError(RESPONSE_CODES.FORBIDDEN)
-      }
-      return { method: 'session', user: toUser(user), userId: user.id }
+      return sessions.authenticate(request)
     },
 
     async completeLogin(request: Request) {
@@ -247,17 +209,9 @@ export function createAuthManager(options: AuthManagerOptions) {
         image: textClaim(verified.payload.picture),
         name: textClaim(verified.payload.name),
       })
-      const sessionToken = randomBase64Url()
-      await options.stateStore.createSession(hash(sessionToken), user.id, options.sessionTtlSeconds)
       return {
         cookies: [
-          new Bun.Cookie(SESSION_COOKIE_NAME, sessionToken, {
-            httpOnly: true,
-            maxAge: options.sessionTtlSeconds,
-            path: '/',
-            sameSite: 'lax',
-            secure: cookieSecure,
-          }).serialize(),
+          await sessions.create(user.id),
           new Bun.Cookie(LOGIN_COOKIE_NAME, '', {
             expires: new Date(0),
             httpOnly: true,
@@ -272,21 +226,10 @@ export function createAuthManager(options: AuthManagerOptions) {
     },
 
     async logout(request: Request) {
-      if (request.headers.get('origin') !== options.appOrigin) {
-        throw new ResponseCodeError(RESPONSE_CODES.FORBIDDEN)
-      }
+      sessions.requireOrigin(request)
       const oidc = await discovery()
-      const token = readSessionToken(request)
-      if (token) { await options.stateStore.deleteSession(hash(token)) }
       return {
-        cookie: new Bun.Cookie(SESSION_COOKIE_NAME, '', {
-          expires: new Date(0),
-          httpOnly: true,
-          maxAge: 0,
-          path: '/',
-          sameSite: 'lax',
-          secure: cookieSecure,
-        }).serialize(),
+        cookie: await sessions.clear(request),
         redirect: generateSignOutUri({ clientId: options.clientId, endSessionEndpoint: oidc.endSessionEndpoint, postLogoutRedirectUri: options.appOrigin }),
       }
     },

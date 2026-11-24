@@ -1,13 +1,14 @@
+import type { AuthMode } from './auth/config'
+import { parseAppOrigin, readAuthSettings } from './auth/config'
+
+export { AUTH_MODES } from './auth/config'
+
 type RawEnv = Record<string, string | undefined>
 
 const APP_REQUIRED_KEYS = [
   'API_PREFIX',
   'APP_ORIGIN',
   'DATABASE_URL',
-  'LOGTO_APP_ID',
-  'LOGTO_APP_SECRET',
-  'LOGTO_API_RESOURCE',
-  'LOGTO_ENDPOINT',
   'NODE_ENV',
   'OPENAPI_URL',
   'PORT',
@@ -18,6 +19,7 @@ export type NodeEnv = 'development' | 'production' | 'test'
 
 export interface ServerEnv {
   apiPrefix: string
+  authMode: AuthMode
   databaseUrl: string
   host?: string
   idempotencyTtlMs?: number
@@ -33,6 +35,7 @@ export interface ServerEnv {
   authSessionTtlSeconds: number
   logtoAppId: string
   logtoAppSecret: string
+  logtoConfigured: boolean
   logtoEndpoint: string
   logtoApiResource: string
   logtoApiScope: string
@@ -131,10 +134,9 @@ function parseServerEnv(raw: RawEnv): ServerEnv {
   const logFileMaxBytes = parseOptionalIntEnv('LOG_FILE_MAX_BYTES', raw.LOG_FILE_MAX_BYTES, { min: 1 })
   const logFileRetentionDays = parseOptionalIntEnv('LOG_FILE_RETENTION_DAYS', raw.LOG_FILE_RETENTION_DAYS, { min: 1 })
   const idempotencyTtlMs = parseOptionalIntEnv('IDEMPOTENCY_TTL_MS', raw.IDEMPOTENCY_TTL_MS, { min: 1 })
-  const appOrigin = (raw.APP_ORIGIN as string).replace(/\/$/, '')
-  const logtoEndpoint = (raw.LOGTO_ENDPOINT as string).replace(/\/$/, '')
-
+  const appOrigin = parseAppOrigin(raw.APP_ORIGIN)!
   return {
+    ...readAuthSettings(raw),
     apiPrefix,
     appOrigin,
     authLoginTtlSeconds: parseIntEnv('AUTH_LOGIN_TTL_SECONDS', raw.AUTH_LOGIN_TTL_SECONDS ?? '600', { min: 60 }),
@@ -146,11 +148,7 @@ function parseServerEnv(raw: RawEnv): ServerEnv {
     logFileMaxBytes,
     logFileRetentionDays,
     logMask,
-    logtoApiResource: raw.LOGTO_API_RESOURCE as string,
     logtoApiScope: normalizeText(raw.LOGTO_API_SCOPE) ?? 'api',
-    logtoAppId: raw.LOGTO_APP_ID as string,
-    logtoAppSecret: raw.LOGTO_APP_SECRET as string,
-    logtoEndpoint,
     nodeEnv,
     openapiUrl,
     port,

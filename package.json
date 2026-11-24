@@ -18,6 +18,8 @@
     "check": "bun run docs:check && bun run type-check && bun run lint && bun run test",
     "db:generate": "bun scripts/database.ts generate",
     "db:migrate": "bun scripts/database.ts migrate",
+    "auth:config": "bun scripts/auth-config.ts",
+    "auth:user": "bun scripts/auth-user.ts",
     "openapi:export": "bun scripts/export-openapi.ts"
   },
   "dependencies": {

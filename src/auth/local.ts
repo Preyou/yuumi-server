@@ -1,3 +1,4 @@
+import type { SessionCookieOptions } from './session'
 import type { AuthStateStore } from './stateStore'
 import type { RedisConnection } from '@/redis/client'
 import { eq } from 'drizzle-orm'
@@ -45,7 +46,7 @@ export function createLocalAuth(options: {
   redis: RedisConnection
   sessionTtlSeconds: number
   stateStore: AuthStateStore
-}) {
+} & SessionCookieOptions) {
   const sessions = createSessionManager(options)
   const dummyHash = Bun.password.hashSync('Unused password for unknown local accounts', passwordOptions)
   const attemptsKey = `${options.namespace}:attempts`

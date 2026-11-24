@@ -4,6 +4,7 @@ import { Elysia } from 'elysia'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { createAuthManager, LOGIN_COOKIE_NAME, SESSION_COOKIE_NAME } from '../../src/auth/manager'
 import { createRedisAuthStateStore } from '../../src/auth/stateStore'
+import { RESPONSE_CODES } from '../../src/constants/responseCodeMap'
 import { db } from '../../src/db/pg'
 import { userIdentities, users } from '../../src/db/pg/schemas'
 import env from '../../src/env'
@@ -63,7 +64,7 @@ const upstream = Bun.serve({
 upstreamOrigin = upstream.url.origin
 
 const appOrigin = 'https://yuumi.test'
-const manager = createAuthManager({
+const managerOptions = {
   apiPrefix: '/api',
   appOrigin,
   clientId,
@@ -74,7 +75,8 @@ const manager = createAuthManager({
   scope: 'api',
   sessionTtlSeconds: 3600,
   stateStore,
-})
+}
+const manager = createAuthManager(managerOptions)
 const app = new Elysia()
   .use(createFormatResponsePlugin())
   .use(createAuthPlugin(manager))
@@ -142,4 +144,55 @@ test('Apifox Logto Access Token 需先幂等建档，再以 Bearer 访问业务�
   const wrongScope = await accessToken(apifoxSubject, 'other')
   expect((await app.handle(new Request('http://local/protected', { headers: { authorization: `Bearer ${wrongScope}` } }))).status).toBe(401)
   expect((await app.handle(new Request('http://local/protected'))).status).toBe(401)
+})
+
+test('扩展 Logto 校验专用回调和 Cookie，只使用当前实例会话', async () => {
+  const apiPrefix = '/api/extension'
+  const cookieName = 'test_logto_session'
+  const loginCookieName = 'test_logto_login'
+  const scopedStore = createRedisAuthStateStore(redis, `yuumi:test:${testId}:scoped`)
+  const scoped = createAuthManager({
+    ...managerOptions,
+    apiPrefix,
+    cookieName,
+    cookiePath: apiPrefix,
+    loginCookieName,
+    sessionOnly: true,
+    stateStore: scopedStore,
+  })
+  const login = await scoped.startLogin('/authentication')
+  const loginUrl = new URL(login.redirect)
+  const state = loginUrl.searchParams.get('state')!
+  const callbackPath = `${apiPrefix}/auth/callback/logto`
+  const callbackUrl = `http://127.0.0.1:3100${callbackPath}?code=test-code&state=${state}&iss=${encodeURIComponent(upstreamOrigin)}`
+  expectedNonce = loginUrl.searchParams.get('nonce')!
+  expectedChallenge = loginUrl.searchParams.get('code_challenge')!
+  expect(loginUrl.searchParams.get('redirect_uri')).toBe(`${appOrigin}${callbackPath}`)
+  expect(Bun.Cookie.parse(login.cookie)).toMatchObject({ name: loginCookieName, path: apiPrefix, secure: true })
+  await expect(scoped.completeLogin(new Request(callbackUrl, { headers: { cookie: `${LOGIN_COOKIE_NAME}=${state}` } })))
+    .rejects
+    .toMatchObject({ code: RESPONSE_CODES.BAD_REQUEST })
+  const completed = await scoped.completeLogin(new Request(callbackUrl, { headers: { cookie: `${loginCookieName}=${state}` } }))
+  const cookie = completed.cookies[0].split(';', 1)[0]!
+  expect(completed.returnTo).toBe('/authentication')
+  expect(Bun.Cookie.parse(completed.cookies[0])).toMatchObject({ name: cookieName, path: apiPrefix, secure: true })
+  expect(Bun.Cookie.parse(completed.cookies[1])).toMatchObject({ maxAge: 0, name: loginCookieName, path: apiPrefix })
+  const requestUrl = `${appOrigin}${apiPrefix}/auth`
+  const signedIn = new Request(requestUrl, { headers: { cookie } })
+  expect((await scoped.authenticate(signedIn)).method).toBe('session')
+  const renamedCookie = cookie.replace(`${cookieName}=`, `${SESSION_COOKIE_NAME}=`)
+  await expect(manager.authenticate(new Request(requestUrl, { headers: { cookie: renamedCookie } })))
+    .rejects
+    .toMatchObject({ code: RESPONSE_CODES.UNAUTHORIZED })
+  const token = await accessToken(browserSubject)
+  await expect(scoped.authenticate(new Request(requestUrl, { headers: { authorization: `Bearer ${token}`, cookie } })))
+    .rejects
+    .toMatchObject({ code: RESPONSE_CODES.UNAUTHORIZED })
+  await expect(scoped.clear(new Request(requestUrl, { headers: { cookie }, method: 'POST' })))
+    .rejects
+    .toMatchObject({ code: RESPONSE_CODES.FORBIDDEN })
+  const cleared = await scoped.clear(new Request(requestUrl, { headers: { cookie, origin: appOrigin }, method: 'POST' }))
+  expect(Object.keys(cleared)).toEqual(['cookie'])
+  expect(Bun.Cookie.parse(cleared.cookie)).toMatchObject({ maxAge: 0, name: cookieName, path: apiPrefix })
+  await expect(scoped.authenticate(signedIn)).rejects.toMatchObject({ code: RESPONSE_CODES.UNAUTHORIZED })
 })

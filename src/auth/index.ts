@@ -2,38 +2,14 @@ import type { AuthContext } from './session'
 import { RESPONSE_CODES } from '@/constants/responseCodeMap'
 import env from '@/env'
 import { ResponseCodeError } from '@/errors/responseCode'
-import { createRedisConnection } from '@/redis/client'
-import { createLocalAuth } from './local'
-import { createAuthManager } from './manager'
-import { createRedisAuthStateStore } from './stateStore'
+import { createConfiguredLocalAuth, createConfiguredLogtoAuth } from './scope'
 
-const redis = env.authMode === 'local' || (env.authMode === 'logto' && env.logtoConfigured)
-  ? createRedisConnection(env.redisUrl)
-  : undefined
 const namespace = `yuumi:${env.nodeEnv}:auth`
-const logto = env.authMode === 'logto' && redis
-  ? createAuthManager({
-      apiPrefix: env.apiPrefix,
-      appOrigin: env.appOrigin,
-      clientId: env.logtoAppId,
-      clientSecret: env.logtoAppSecret,
-      endpoint: env.logtoEndpoint,
-      loginTtlSeconds: env.authLoginTtlSeconds,
-      resource: env.logtoApiResource,
-      scope: env.logtoApiScope,
-      sessionTtlSeconds: env.authSessionTtlSeconds,
-      stateStore: createRedisAuthStateStore(redis, namespace),
-    })
+const logto = env.authMode === 'logto'
+  ? createConfiguredLogtoAuth({ apiPrefix: env.apiPrefix, namespace })
   : undefined
-const localNamespace = `${namespace}:local`
-const local = env.authMode === 'local' && redis
-  ? createLocalAuth({
-      appOrigin: env.appOrigin,
-      namespace: localNamespace,
-      redis,
-      sessionTtlSeconds: env.authSessionTtlSeconds,
-      stateStore: createRedisAuthStateStore(redis, localNamespace),
-    })
+const local = env.authMode === 'local'
+  ? createConfiguredLocalAuth({ namespace: `${namespace}:local` })
   : undefined
 
 function requireLogto() {

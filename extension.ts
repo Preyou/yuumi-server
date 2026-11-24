@@ -1,4 +1,7 @@
 export { createApp } from './src/app'
+export { localLoginInput } from './src/auth/local'
+export { createScopedLocalAuth, createScopedLogtoAuth } from './src/auth/scope'
+export type { AuthUser } from './src/auth/session'
 export { RESPONSE_CODES } from './src/constants/responseCodeMap'
 export { createPublicService, createService } from './src/global'
 export { listen } from './src/listen'

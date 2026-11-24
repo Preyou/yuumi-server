@@ -1,5 +1,5 @@
 import type { OidcConfigResponse, Requester } from '@logto/js'
-import type { AuthContext } from './session'
+import type { AuthContext, SessionCookieOptions } from './session'
 import type { AuthStateStore } from './stateStore'
 import { discoveryPath, fetchOidcConfig, fetchTokenByAuthorizationCode, generateSignInUri, generateSignOutUri, verifyAndParseCodeFromCallbackUri } from '@logto/js'
 import { and, eq } from 'drizzle-orm'
@@ -15,16 +15,18 @@ export { SESSION_COOKIE_NAME } from './session'
 
 export const LOGIN_COOKIE_NAME = 'yuumi_login'
 
-export interface AuthManagerOptions {
+export interface AuthManagerOptions extends SessionCookieOptions {
   apiPrefix: string
   appOrigin: string
   clientId: string
   clientSecret: string
   endpoint: string
   fetch?: typeof fetch
+  loginCookieName?: string
   loginTtlSeconds: number
   resource: string
   scope: string
+  sessionOnly?: boolean
   sessionTtlSeconds: number
   stateStore: AuthStateStore
 }
@@ -63,7 +65,13 @@ export function createAuthManager(options: AuthManagerOptions) {
   const callbackUri = `${options.appOrigin}${options.apiPrefix}/auth/callback/logto`
   const callbackPath = new URL(callbackUri).pathname
   const sessions = createSessionManager(options)
-  const cookieSecure = new URL(options.appOrigin).protocol === 'https:'
+  const loginCookieName = options.loginCookieName ?? LOGIN_COOKIE_NAME
+  const loginCookieOptions = {
+    httpOnly: true,
+    path: options.cookiePath ?? '/',
+    sameSite: 'lax',
+    secure: new URL(options.appOrigin).protocol === 'https:',
+  } as const
   let discoveryPromise: Promise<OidcConfigResponse> | undefined
   let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
 
@@ -158,6 +166,9 @@ export function createAuthManager(options: AuthManagerOptions) {
 
   return {
     async authenticate(request: Request): Promise<AuthContext> {
+      if (options.sessionOnly && request.headers.has('authorization')) {
+        throw new ResponseCodeError(RESPONSE_CODES.UNAUTHORIZED)
+      }
       const authorization = request.headers.get('authorization')
       if (authorization) {
         const token = bearerToken(authorization)
@@ -171,10 +182,15 @@ export function createAuthManager(options: AuthManagerOptions) {
       return sessions.authenticate(request)
     },
 
+    async clear(request: Request) {
+      sessions.requireOrigin(request)
+      return { cookie: await sessions.clear(request) }
+    },
+
     async completeLogin(request: Request) {
       const requestUrl = new URL(request.url)
       const state = requestUrl.searchParams.get('state')
-      const browserState = new Bun.CookieMap(request.headers.get('cookie') ?? '').get(LOGIN_COOKIE_NAME)
+      const browserState = new Bun.CookieMap(request.headers.get('cookie') ?? '').get(loginCookieName)
       if (!state || browserState !== state) { throw new ResponseCodeError(RESPONSE_CODES.BAD_REQUEST) }
       const transaction = await options.stateStore.consumeLogin(hash(state))
       if (!transaction) { throw new ResponseCodeError(RESPONSE_CODES.BAD_REQUEST) }
@@ -212,13 +228,10 @@ export function createAuthManager(options: AuthManagerOptions) {
       return {
         cookies: [
           await sessions.create(user.id),
-          new Bun.Cookie(LOGIN_COOKIE_NAME, '', {
+          new Bun.Cookie(loginCookieName, '', {
+            ...loginCookieOptions,
             expires: new Date(0),
-            httpOnly: true,
             maxAge: 0,
-            path: '/',
-            sameSite: 'lax',
-            secure: cookieSecure,
           }).serialize(),
         ],
         returnTo: transaction.returnTo,
@@ -254,12 +267,9 @@ export function createAuthManager(options: AuthManagerOptions) {
         returnTo: safeReturnTo(returnTo),
       }, options.loginTtlSeconds)
       return {
-        cookie: new Bun.Cookie(LOGIN_COOKIE_NAME, state, {
-          httpOnly: true,
+        cookie: new Bun.Cookie(loginCookieName, state, {
+          ...loginCookieOptions,
           maxAge: options.loginTtlSeconds,
-          path: '/',
-          sameSite: 'lax',
-          secure: cookieSecure,
         }).serialize(),
         redirect: generateSignInUri({
           authorizationEndpoint: oidc.authorizationEndpoint,

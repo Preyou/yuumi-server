@@ -1,5 +1,7 @@
 import type { AuthMode } from './auth/config'
+import type { OssConfig } from './oss/config'
 import { parseAppOrigin, readAuthSettings } from './auth/config'
+import { readOssSettings } from './oss/config'
 
 export { AUTH_MODES } from './auth/config'
 
@@ -29,6 +31,7 @@ export interface ServerEnv {
   logMask?: number
   nodeEnv: NodeEnv
   openapiUrl: string
+  oss?: Readonly<OssConfig>
   port: number
   redisUrl: string
   authLoginTtlSeconds: number
@@ -151,6 +154,7 @@ function parseServerEnv(raw: RawEnv): ServerEnv {
     logtoApiScope: normalizeText(raw.LOGTO_API_SCOPE) ?? 'api',
     nodeEnv,
     openapiUrl,
+    oss: readOssSettings(raw),
     port,
     redisUrl: raw.REDIS_URL as string,
   }

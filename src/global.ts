@@ -9,6 +9,7 @@ import { createFormatResponsePlugin } from './plugins/formatResponse'
 import { createIdempotencyPlugin } from './plugins/idempotency'
 import { createListQueryWhitelistPlugin } from './plugins/listQueryWhitelist'
 import { createLoggerPlugin } from './plugins/logger'
+import { createOssPlugin } from './plugins/oss'
 import { createAuthPlugin, createPublicAuthPlugin } from './plugins/sessionAuth'
 
 const idempotencyPluginOptions = env.idempotencyTtlMs === undefined
@@ -24,6 +25,7 @@ export const governancePlugin = new Elysia({
 })
   .decorate('i18n', serverI18n.i18n)
   .use(createDatabasePlugin(pg))
+  .use(createOssPlugin(env.oss))
   .use(createLoggerPlugin({
     logsDir: env.logFileDir,
     logsMaxBytes: env.logFileMaxBytes,

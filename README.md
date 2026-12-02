@@ -39,5 +39,30 @@ bun run openapi:export -- ./openapi.json
 
 普通 check 运行不依赖外部数据库的单元测试。集成测试使用项目隔离的 PostgreSQL/Redis 和受控 OIDC 服务，不会访问真实 Logto。参考根联合模板 compose 或使用同等隔离实例。生产环境自行配置凭据和持久化策略。
 
+## 可选对象存储
+
+在 `.env.local` 设置 `OSS_ENABLED=true`，填写 `.env.example` 中的 OSS 连接项。现有服务器 RustFS 的 S3 API 为 `http://127.0.0.1:9000`，默认使用 path-style。项目部署方准备独立桶和凭据。启用后，使用 `createService` 的 handler 可读取 `oss`，类型为 `S3Client | null`。
+
+```ts
+const { oss } = context
+if (oss) {
+  await oss.write('documents/report.txt', 'Hello', { type: 'text/plain' })
+  const text = await oss.file('documents/report.txt').text()
+  const metadata = await oss.stat('documents/report.txt')
+  const downloadUrl = oss.presign('documents/report.txt', { expiresIn: 300, method: 'GET' })
+  await oss.delete('documents/report.txt')
+}
+```
+
+业务服务先完成实际资源授权，再选择 key、校验内容并读写或签名。预签名 PUT 使用 `method: 'PUT'`，接收链接的客户端须能访问配置端点。默认关闭时 `oss` 为 null，业务服务可按自身契约处理可用性。
+
+独立 Elysia 服务可导入 `src/plugins/oss.ts` 的 `createOssPlugin(config)`，通过 `.use(...)` 注入原生客户端。实现使用 Bun 内置 S3 API。
+
+RustFS 集成测试使用专用测试桶。为测试进程设置 `OSS_TEST_ENDPOINT`、`OSS_TEST_BUCKET`、`OSS_TEST_ACCESS_KEY_ID`、`OSS_TEST_SECRET_ACCESS_KEY` 及可选 `OSS_TEST_REGION`，运行以下命令。测试写入随机前缀并清理本次对象，缺少测试端点时跳过此测试。
+
+```bash
+bun test tests/integration/oss.test.ts
+```
+
 - [设计](./docs/detailed-design/INDEX.md)
 - [实施](./docs/implementation/INDEX.md)

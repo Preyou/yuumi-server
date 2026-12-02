@@ -14,6 +14,14 @@ HTTP 文档入口由 `API_PREFIX + OPENAPI_URL` 组成，默认 `/api/openapi`�
 
 已有 `.env.local` 不会被模板更新覆盖，需由维护者显式调整。联合模板提供的隔离 Compose 使用另一组本地端口，连接方法以其 README 为准。
 
+## 可选对象存储
+
+`OSS_ENABLED` 缺省 false，关闭时忽略其他 OSS 连接项。开启后填写 `OSS_ENDPOINT`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID` 和 `OSS_SECRET_ACCESS_KEY`，配置缺失会在启动时报出变量名。`OSS_REGION` 缺省 `us-east-1`，`OSS_VIRTUAL_HOSTED_STYLE` 缺省 false。布尔项接受 true/false。
+
+当前服务器 RustFS 的 S3 API 为 `http://127.0.0.1:9000`，使用 path-style 寻址。桶由项目部署方准备，凭据只写入忽略的 `.env.local` 或由部署环境注入。开启虚拟主机寻址时，端点使用含桶名的主机地址，具体行为遵循 Bun S3Client。
+
+预签名地址采用 `OSS_ENDPOINT`，浏览器须能访问该地址。地址中的签名是临时访问凭据，应按敏感数据处理。修改存储配置后重启服务。
+
 可选 `HOST` 指定监听主机，缺省采用 Bun 的监听默认值。联合本地开发显式设置 `127.0.0.1`。
 
 ## 认证模式

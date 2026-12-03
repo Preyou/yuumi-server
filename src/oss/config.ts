@@ -1,11 +1,6 @@
-export interface OssConfig {
-  readonly accessKeyId: string
-  readonly bucket: string
-  readonly endpoint: string
-  readonly region: string
-  readonly secretAccessKey: string
-  readonly virtualHostedStyle: boolean
-}
+import type { OssConfig } from '@ngt/server-plugins/oss'
+
+export type { OssConfig } from '@ngt/server-plugins/oss'
 
 type RawEnv = Record<string, string | undefined>
 

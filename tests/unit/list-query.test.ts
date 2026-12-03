@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
+import { paginationQuerySchema } from '@ngt/server-plugins/pagination'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import { createFormatResponsePlugin } from '../../src/plugins/formatResponse'
 import { createListQueryWhitelistPlugin } from '../../src/plugins/listQueryWhitelist'
-import { paginationQuerySchema } from '../../src/plugins/paginationStandard'
 
 const listQuerySchema = z.object({ ...paginationQuerySchema.shape, dimensions: z.union([z.string(), z.array(z.string())]).transform(value => typeof value === 'string' ? value.split(',') : value).pipe(z.array(z.enum(['title', 'completed']))).default(['title', 'completed']), keyword: z.string().default('') })
 

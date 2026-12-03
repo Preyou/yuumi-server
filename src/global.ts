@@ -1,15 +1,16 @@
+import { createDatabasePlugin } from '@ngt/server-plugins/database'
+import { createLoggerPlugin, LogMasks } from '@ngt/server-plugins/logger'
+import { createOssPlugin } from '@ngt/server-plugins/oss'
+import { createPaginationPlugin } from '@ngt/server-plugins/pagination'
 import { Elysia } from 'elysia'
 import { authManager } from './auth'
 import * as pg from './db/pg'
 import env from './env'
 import { serverI18n } from './locales'
 import { createAuthorizePlugin } from './plugins/authorize'
-import { createDatabasePlugin } from './plugins/database'
 import { createFormatResponsePlugin } from './plugins/formatResponse'
 import { createIdempotencyPlugin } from './plugins/idempotency'
 import { createListQueryWhitelistPlugin } from './plugins/listQueryWhitelist'
-import { createLoggerPlugin } from './plugins/logger'
-import { createOssPlugin } from './plugins/oss'
 import { createAuthPlugin, createPublicAuthPlugin } from './plugins/sessionAuth'
 
 const idempotencyPluginOptions = env.idempotencyTtlMs === undefined
@@ -25,11 +26,13 @@ export const governancePlugin = new Elysia({
 })
   .decorate('i18n', serverI18n.i18n)
   .use(createDatabasePlugin(pg))
+  .use(createPaginationPlugin())
   .use(createOssPlugin(env.oss))
   .use(createLoggerPlugin({
     logsDir: env.logFileDir,
     logsMaxBytes: env.logFileMaxBytes,
     logsRetentionDays: env.logFileRetentionDays,
+    mask: env.logMask ?? (env.nodeEnv === 'development' ? LogMasks.DEV_DEFAULT : LogMasks.PROD_DEFAULT),
     redactKeys: ['authorization', 'credential', 'credentialCiphertext', 'imageUrl', 'token', 'uploadUrl', 'url'],
   }))
   .use(createIdempotencyPlugin(idempotencyPluginOptions))

@@ -1,9 +1,9 @@
 import { $ } from 'bun'
 import { expect, test } from 'bun:test'
+import { createLoggerPlugin, LogMasks } from '@ngt/server-plugins/logger'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import { createFormatResponsePlugin, responseDTO } from '../../src/plugins/formatResponse'
-import { createLoggerPlugin, LogMasks } from '../../src/plugins/logger'
 
 test('Pino 接入保留 trace、路由静默和深层脱敏', async () => {
   const lines: string[] = []

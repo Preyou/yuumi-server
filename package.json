@@ -26,25 +26,22 @@
     "openapi:export": "bun scripts/export-openapi.ts"
   },
   "dependencies": {
-    "@bogeychan/elysia-logger": "^0.1.10",
     "@elysiajs/cors": "^1.4.2",
     "@elysiajs/openapi": "^1.4.12",
     "@elysiajs/server-timing": "^1.4.0",
     "@logto/js": "^6.1.2",
+    "@ngt/server-plugins": "file:vendor/ngt-server-plugins-0.1.2.tgz",
     "@node-idempotency/core": "^1.0.11",
     "@node-idempotency/storage-adapter-memory": "^1.0.5",
     "@types/pg": "^8.16.0",
     "drizzle-kit": "^1.0.0-rc.5-5935859",
     "drizzle-orm": "^1.0.0-rc.5-5935859",
     "elysia": "latest",
-    "file-stream-rotator": "^1.0.0",
     "http-errors": "^2.0.1",
     "ipaddr.js": "^2.5.0",
     "jose": "^6.2.12",
     "nanoid": "^6.0.2",
     "pg": "^8.16.3",
-    "pino": "^10.4.0",
-    "safe-stable-stringify": "^2.5.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

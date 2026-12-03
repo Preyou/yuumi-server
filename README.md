@@ -56,7 +56,7 @@ if (oss) {
 
 业务服务先完成实际资源授权，再选择 key、校验内容并读写或签名。预签名 PUT 使用 `method: 'PUT'`，接收链接的客户端须能访问配置端点。默认关闭时 `oss` 为 null，业务服务可按自身契约处理可用性。
 
-独立 Elysia 服务可导入 `src/plugins/oss.ts` 的 `createOssPlugin(config)`，通过 `.use(...)` 注入原生客户端。实现使用 Bun 内置 S3 API。
+独立 Elysia 服务可导入 `@ngt/server-plugins/oss` 的 `createOssPlugin(config)`，通过 `.use(...)` 注入原生客户端。实现使用 Bun 内置 S3 API。
 
 RustFS 集成测试使用专用测试桶。为测试进程设置 `OSS_TEST_ENDPOINT`、`OSS_TEST_BUCKET`、`OSS_TEST_ACCESS_KEY_ID`、`OSS_TEST_SECRET_ACCESS_KEY` 及可选 `OSS_TEST_REGION`，运行以下命令。测试写入随机前缀并清理本次对象，缺少测试端点时跳过此测试。
 
@@ -66,3 +66,11 @@ bun test tests/integration/oss.test.ts
 
 - [设计](./docs/detailed-design/INDEX.md)
 - [实施](./docs/implementation/INDEX.md)
+
+## 公共与项目专用插件
+
+跨项目能力使用独立包 `@ngt/server-plugins`，包含数据库注入、OSS、日志和分页，每项能力都附使用文档。安装后从 [插件索引](./src/plugins/README.md) 选择能力，按公开短入口导入。固定版本源码产物位于 vendor，项目可脱离父工作区安装。
+
+项目专用插件在 src/plugins 自行维护，包括认证、授权、来源和本项目结果码等策略。src/global.ts 显式组装项目配置及依赖，公共包不读取项目环境或内部业务文件。公共源码由 Preyou/ngt-server-plugins 独立仓库维护，父工作区在 packages/server-plugins 固定其子模块提交，更新时提升版本并通过根 plugins:sync 生成及验证产物。
+
+数据库注入、日志和分页默认挂载，handler 可读取 pagination.pageData。路由按业务需要导入 paginationQuerySchema 声明分页输入。OSS 默认关闭，使用前设置 OSS_ENABLED=true 并补全连接配置。

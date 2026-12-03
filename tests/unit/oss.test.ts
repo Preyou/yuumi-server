@@ -1,8 +1,8 @@
 import { S3Client } from 'bun'
 import { describe, expect, test } from 'bun:test'
+import { createOssPlugin } from '@ngt/server-plugins/oss'
 import { Elysia } from 'elysia'
 import { readOssSettings } from '../../src/oss/config'
-import { createOssPlugin } from '../../src/plugins/oss'
 
 const enabledEnv = {
   OSS_ACCESS_KEY_ID: 'test-access-key',

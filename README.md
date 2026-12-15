@@ -64,6 +64,11 @@ RustFS 集成测试使用专用测试桶。为测试进程设置 `OSS_TEST_ENDPO
 bun test tests/integration/oss.test.ts
 ```
 
+## 项目架构
+
+- [目录结构与服务职责](./docs/design/后端模板规划/应用组装.md)
+- [接口路由与访问范围](./docs/design/后端模板规划/应用组装/接口路由.md)
+- [模板公共能力与启用条件](./docs/design/后端模板规划/应用组装/公共能力.md)
 - [设计树](./docs/design/INDEX.md)
 
 ## 公共与项目专用插件
